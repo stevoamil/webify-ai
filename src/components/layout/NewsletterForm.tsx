@@ -1,19 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TIME_FIELD, TRAP_FIELD, looksLikeBot } from "@/lib/botGuard";
 
 export default function NewsletterForm() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  // When the box appeared, for the bot check's minimum fill time.
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, []);
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const trap = new FormData(e.currentTarget).get(TRAP_FIELD);
+    const check = { [TRAP_FIELD]: typeof trap === "string" ? trap : "", [TIME_FIELD]: Date.now() - shownAt.current };
+
+    // Likely a bot: show the normal thank-you but save nothing.
+    if (looksLikeBot(check)) {
+      setStatus("sent");
+      setEmail("");
+      return;
+    }
+
     setStatus("sending");
     try {
       const res = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ...check }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error ?? "Failed to subscribe.");
@@ -29,7 +45,12 @@ export default function NewsletterForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3">
+    <form onSubmit={onSubmit} className="relative space-y-3">
+      {/* Hidden from people (off-screen, skipped by keyboard and screen readers); bots fill it. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -left-[9999px] top-0 h-px w-px overflow-hidden">
+        <label htmlFor="newsletter-hp">Leave this field empty</label>
+        <input id="newsletter-hp" name={TRAP_FIELD} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+      </div>
       <input
         type="email"
         required

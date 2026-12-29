@@ -2,7 +2,8 @@ import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createLead } from "@/lib/store/leads";
 import { getSettings } from "@/lib/store/settings";
-import { autoReplyToLead, notifyNewLead } from "@/lib/email";
+import { notifyNewLead } from "@/lib/email";
+import { looksLikeBot } from "@/lib/botGuard";
 import type { Lead } from "@/lib/types";
 
 const schema = z.object({
@@ -17,7 +18,14 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  if (looksLikeBot(body)) {
+    // Answer like a normal success so bots don't adapt; nothing is saved or emailed.
+    console.warn("Bot check: ignored a project form entry");
+    return NextResponse.json({ ok: true });
+  }
+
+  const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -31,9 +39,11 @@ export async function POST(req: Request) {
     lead = { ...parsed.data, source: "Website form", id: crypto.randomUUID(), status: "new", createdAt: new Date().toISOString() };
   }
 
+  // No automatic reply to the address typed in the form: bots put strangers'
+  // addresses there, and those strangers report the reply as spam.
   after(async () => {
     const settings = await getSettings();
-    await Promise.all([notifyNewLead(lead, settings.email), autoReplyToLead(lead)]);
+    await notifyNewLead(lead, settings.email);
   });
 
   return NextResponse.json({ ok: true, id: lead.id });

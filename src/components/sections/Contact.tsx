@@ -1,9 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Accent, Arrow, MagneticLink, SectionHeading } from "@/components/ui/primitives";
 import { formEndpointFor, whatsappLink, type PublicContact } from "@/lib/site";
+import { TIME_FIELD, TRAP_FIELD, looksLikeBot } from "@/lib/botGuard";
 
 const NEEDS = ["A new website", "AI integration", "A booking system", "An online store", "A redesign", "Not sure yet"];
 const BUDGETS = ["< $2,000", "$2,000 – $5,000", "$5,000 – $10,000", "$10,000+", "Not sure yet"];
@@ -11,20 +12,33 @@ const BUDGETS = ["< $2,000", "$2,000 – $5,000", "$5,000 – $10,000", "$10,000
 export default function Contact({ contact }: { contact: PublicContact }) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const formEndpoint = formEndpointFor(contact.email);
+  // When the form appeared, for the bot check's minimum fill time.
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, []);
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStatus("sending");
 
     const form = e.currentTarget;
-    const data = Object.fromEntries(new FormData(form).entries());
+    const { [TRAP_FIELD]: trap, ...data } = Object.fromEntries(new FormData(form).entries());
+    const check = { [TRAP_FIELD]: trap, [TIME_FIELD]: Date.now() - shownAt.current };
+
+    // Likely a bot: show the normal thank-you but send nothing anywhere.
+    if (looksLikeBot(check)) {
+      setStatus("sent");
+      form.reset();
+      return;
+    }
 
     // Save to the admin dashboard alongside the email notification below — fire-and-forget
     // so a hiccup here never blocks the (working) email delivery the user actually sees.
     fetch("/api/leads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, ...check }),
     }).catch((err) => console.error("Failed to save lead", err));
 
     try {
@@ -101,6 +115,7 @@ export default function Contact({ contact }: { contact: PublicContact }) {
               </motion.div>
             ) : (
               <motion.form key="form" exit={{ opacity: 0 }} onSubmit={onSubmit} className="grid gap-5 sm:grid-cols-2">
+                <TrapField />
                 <Field label="Full name" name="name" required />
                 <Field label="Business" name="business" required />
                 <Field label="Email address" name="email" type="email" required />
@@ -151,6 +166,16 @@ function Label({ htmlFor, children }: { htmlFor?: string; children: React.ReactN
     <label htmlFor={htmlFor} className="mb-2 block text-xs font-medium tracking-[0.02em] text-muted">
       {children}
     </label>
+  );
+}
+
+/** Hidden from people (off-screen, skipped by keyboard and screen readers); bots fill it. */
+function TrapField() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute -left-[9999px] top-0 h-px w-px overflow-hidden">
+      <label htmlFor={TRAP_FIELD}>Leave this field empty</label>
+      <input id={TRAP_FIELD} name={TRAP_FIELD} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+    </div>
   );
 }
 
