@@ -33,32 +33,43 @@ export default function Contact({ contact }: { contact: PublicContact }) {
       return;
     }
 
-    // Save to the admin dashboard alongside the email notification below — fire-and-forget
-    // so a hiccup here never blocks the (working) email delivery the user actually sees.
-    fetch("/api/leads", {
+    // The FormSubmit email copy still goes out as before, in the background.
+    const relayed = fetch(formEndpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...data, ...check }),
-    }).catch((err) => console.error("Failed to save lead", err));
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        ...data,
+        _subject: `New project brief — ${data.business || data.name}`,
+        _template: "table",
+        _captcha: "false",
+      }),
+    })
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        // FormSubmit returns HTTP 200 even before the destination inbox has clicked its
+        // one-time activation link — the payload's own `success` field is the real signal.
+        return res.ok && body?.success === "true";
+      })
+      .catch(() => false);
 
+    // The thank-you follows the site's own lead endpoint, which saves the lead to the
+    // dashboard and emails the lead alert. FormSubmit only decides it if that fails.
+    let saved = false;
     try {
-      const res = await fetch(formEndpoint, {
+      const res = await fetch("/api/leads", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          ...data,
-          _subject: `New project brief — ${data.business || data.name}`,
-          _template: "table",
-          _captcha: "false",
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, ...check }),
       });
-      const body = await res.json().catch(() => null);
-      // FormSubmit returns HTTP 200 even before the destination inbox has clicked its
-      // one-time activation link — the payload's own `success` field is the real signal.
-      if (!res.ok || body?.success !== "true") throw new Error(body?.message || `Request failed: ${res.status}`);
+      saved = res.ok;
+    } catch (err) {
+      console.error("Failed to save lead", err);
+    }
+
+    if (saved || (await relayed)) {
       setStatus("sent");
       form.reset();
-    } catch {
+    } else {
       setStatus("error");
     }
   };
