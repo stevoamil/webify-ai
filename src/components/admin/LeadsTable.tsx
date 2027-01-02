@@ -111,6 +111,7 @@ export default function LeadsTable({ leads: initialLeads }: { leads: Lead[] }) {
                     {l.email}
                   </a>
                   {l.phone && <p className="text-xs">{l.phone}</p>}
+                  {l.ai_call_consent && <p className="text-xs" title={l.ai_call_consent}>AI call: YES</p>}
                 </td>
                 <td className="px-4 py-3 text-muted">
                   {l.need || "—"}

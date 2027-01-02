@@ -25,6 +25,7 @@ export function notifyNewLead(lead: Lead, notifyEmail: string) {
         <p><strong>Business:</strong> ${lead.business}</p>
         <p><strong>Email:</strong> ${lead.email}</p>
         <p><strong>Phone:</strong> ${lead.phone || "—"}</p>
+        <p><strong>Agreed to an AI call:</strong> ${lead.ai_call_consent ? `YES — “${lead.ai_call_consent}”` : "No"}</p>
         <p><strong>What they need:</strong> ${lead.need || "—"}</p>
         <p><strong>Budget:</strong> ${lead.budget || "—"}</p>
         <p><strong>What their business does:</strong> ${lead.business_desc || "—"}</p>

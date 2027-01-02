@@ -4,6 +4,7 @@ import { createLead } from "@/lib/store/leads";
 import { getSettings } from "@/lib/store/settings";
 import { notifyNewLead } from "@/lib/email";
 import { looksLikeBot } from "@/lib/botGuard";
+import { AI_CALL_CONSENT } from "@/lib/aiCallConsent";
 import type { Lead } from "@/lib/types";
 
 const schema = z.object({
@@ -15,6 +16,11 @@ const schema = z.object({
   need: z.string().max(200).optional().default(""),
   budget: z.string().max(200).optional().default(""),
   requirements: z.string().max(2000).optional().default(""),
+  // Counts only if it is the exact text shown next to the box.
+  ai_call_consent: z
+    .string()
+    .optional()
+    .transform((v) => (v === AI_CALL_CONSENT ? v : "")),
 });
 
 export async function POST(req: Request) {

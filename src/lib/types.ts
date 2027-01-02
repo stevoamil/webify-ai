@@ -10,6 +10,8 @@ export type Lead = {
   need: string;
   budget: string;
   requirements: string;
+  /** The consent text the visitor ticked, or empty/missing if they did not ask for an AI call. */
+  ai_call_consent?: string;
   status: LeadStatus;
   source: string;
   createdAt: string;

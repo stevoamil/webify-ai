@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { Accent, Arrow, MagneticLink, SectionHeading } from "@/components/ui/primitives";
 import { formEndpointFor, whatsappLink, type PublicContact } from "@/lib/site";
+import { AI_CALL_CONSENT } from "@/lib/aiCallConsent";
 import { TIME_FIELD, TRAP_FIELD, looksLikeBot } from "@/lib/botGuard";
 
 const NEEDS = ["A new website", "AI integration", "A booking system", "An online store", "A redesign", "Not sure yet"];
@@ -11,6 +12,7 @@ const BUDGETS = ["< $2,000", "$2,000 – $5,000", "$5,000 – $10,000", "$10,000
 
 export default function Contact({ contact }: { contact: PublicContact }) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [wantsCall, setWantsCall] = useState(false);
   const formEndpoint = formEndpointFor(contact.email);
   // When the form appeared, for the bot check's minimum fill time.
   const shownAt = useRef(0);
@@ -69,6 +71,7 @@ export default function Contact({ contact }: { contact: PublicContact }) {
     if (saved || (await relayed)) {
       setStatus("sent");
       form.reset();
+      setWantsCall(false);
     } else {
       setStatus("error");
     }
@@ -82,7 +85,7 @@ export default function Contact({ contact }: { contact: PublicContact }) {
           id="contact-title"
           eyebrow="Contact"
           align="center"
-          title={["Let’s build something", <Accent key="e">extraordinary.</Accent>]}
+          title={["Get a free AI call", <Accent key="e">about your website.</Accent>]}
           lead="Tell us about your business — we’ll come back with a clear plan, not a sales pitch."
         />
 
@@ -130,7 +133,7 @@ export default function Contact({ contact }: { contact: PublicContact }) {
                 <Field label="Full name" name="name" required />
                 <Field label="Business" name="business" required />
                 <Field label="Email address" name="email" type="email" required />
-                <Field label="Phone number" name="phone" type="tel" />
+                <Field label="Phone number" name="phone" type="tel" required={wantsCall} />
                 <div className="sm:col-span-2">
                   <Label htmlFor="business_desc">What does your business do?</Label>
                   <textarea id="business_desc" name="business_desc" rows={2} className={inputClass} />
@@ -141,6 +144,17 @@ export default function Contact({ contact }: { contact: PublicContact }) {
                   <Label htmlFor="requirements">Additional requirements</Label>
                   <textarea id="requirements" name="requirements" rows={4} className={inputClass} placeholder="Anything else we should know?" />
                 </div>
+                <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-muted sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    name="ai_call_consent"
+                    value={AI_CALL_CONSENT}
+                    checked={wantsCall}
+                    onChange={(e) => setWantsCall(e.target.checked)}
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-[#f0579e]"
+                  />
+                  <span>{AI_CALL_CONSENT}</span>
+                </label>
                 {status === "error" && (
                   <p className="text-sm text-amber-300 sm:col-span-2">
                     Something went wrong sending that. Please try again, or email us directly at{" "}
